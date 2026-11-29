@@ -44,6 +44,8 @@ flowchart TD
 
 TTS results are cached in `tts_cache/` — identical `text + voice` requests skip synthesis and return the cached file instantly.
 
+Kokoro TTS is lazy-loaded on first request (not at container startup), to keep idle RAM low. The very first TTS or voice-chat request after a (re)start is slower while the model loads; subsequent requests reuse the already-loaded singleton.
+
 ---
 
 ## PowerPoint Processing
@@ -152,6 +154,8 @@ Server → client : WAV audio chunks, one per TTS sentence
 6. Response is synthesized via **Kokoro TTS** sentence-by-sentence and streamed back as WAV chunks.
 
 One VAD instance per WebSocket connection. The connection is stateful — do not share one WebSocket across users.
+
+Faster-Whisper is also lazy-loaded on first use, same as Kokoro TTS above — the first voice-chat connection after a (re)start pays the model-load cost.
 
 **Environment variables:**
 
