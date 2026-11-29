@@ -2,11 +2,11 @@ import asyncio
 import collections
 import io
 import tempfile
+import threading
 import wave
 from pathlib import Path
 
 import webrtcvad
-from faster_whisper import WhisperModel
 
 DEFAULT_MODEL = "base"
 DEFAULT_LANGUAGE = "en"
@@ -99,14 +99,32 @@ class SpeechToText:
     """
 
     _instance = None
+    _lock = threading.Lock()
 
     def __new__(cls, model_size: str = DEFAULT_MODEL):
-        if not cls._instance:
-            cls._instance = super().__new__(cls)
-            cls._instance._model = WhisperModel(
-                model_size, device="cpu", compute_type="int8"
-            )
-            print(f"Whisper model loaded: {model_size}")
+        if cls._instance is not None:
+            if model_size != cls._instance._model_size:
+                print(
+                    f"⚠️  SpeechToText already loaded with model '{cls._instance._model_size}' — "
+                    f"ignoring requested '{model_size}' (singleton is already initialized)"
+                )
+            return cls._instance
+
+        with cls._lock:
+            if cls._instance is None:
+                # Imported lazily — ctranslate2/faster-whisper are a heavy chunk
+                # of idle RAM if pulled in at module import time, and this
+                # feature is rarely used, so only load it on first actual
+                # transcribe request.
+                from faster_whisper import WhisperModel
+
+                instance = super().__new__(cls)
+                instance._model_size = model_size
+                instance._model = WhisperModel(
+                    model_size, device="cpu", compute_type="int8"
+                )
+                print(f"Whisper model loaded: {model_size}")
+                cls._instance = instance
         return cls._instance
 
     @staticmethod

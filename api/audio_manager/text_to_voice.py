@@ -1,13 +1,13 @@
 import io
 import re
 import subprocess
+import threading
 import uuid
 from collections.abc import Generator
 from pathlib import Path
 
 import numpy as np
 import soundfile as sf
-from kokoro_onnx import Kokoro
 from pydantic import BaseModel
 from tqdm import tqdm
 
@@ -38,22 +38,33 @@ class TextToVoice:
     """
 
     _instance = None
+    _lock = threading.Lock()
     job_store = {}
 
-    def __new__(cls, *args, **kwargs):
+    def __new__(cls):
         """
         Ensures only one instance of TextToVoice exists.
 
         Returns:
             Singleton instance of the class.
         """
-        if not cls._instance:
-            cls._instance = super().__new__(cls, *args, **kwargs)
-            cls._instance.connection = "Text To Voice"
-            cls._instance.download_required_files()
-            cls._instance.kokoro_tts = Kokoro(
-                model_path=str(MODEL_PATH), voices_path=str(VOICES_PATH)
-            )
+        if cls._instance is not None:
+            return cls._instance
+
+        with cls._lock:
+            if cls._instance is None:
+                # Imported lazily — onnxruntime is a heavy chunk of idle RAM if
+                # pulled in at module import time, and this feature is rarely
+                # used, so only load it on first actual TTS request.
+                from kokoro_onnx import Kokoro
+
+                instance = super().__new__(cls)
+                instance.connection = "Text To Voice"
+                instance.download_required_files()
+                instance.kokoro_tts = Kokoro(
+                    model_path=str(MODEL_PATH), voices_path=str(VOICES_PATH)
+                )
+                cls._instance = instance
         return cls._instance
 
     @staticmethod

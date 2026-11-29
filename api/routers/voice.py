@@ -9,9 +9,6 @@ from audio_manager.speech_to_text import VADStream
 
 router = APIRouter(tags=["Voice Chat"])
 
-stt = SpeechToText()
-audio_tts = AudioTTS()
-
 N8N_BASE_URL = os.getenv("N8N_WEBHOOK_BASE_URL", "http://n8n:5678/webhook")
 DEFAULT_WEBHOOK_ID = "voice-chat"
 
@@ -39,6 +36,8 @@ async def voice_chat(
     """
     await websocket.accept()
     vad = VADStream()
+    stt = SpeechToText()
+    audio_tts = AudioTTS()
     webhook_url = f"{N8N_BASE_URL}/{webhook_id}"
 
     try:

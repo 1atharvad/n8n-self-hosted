@@ -7,7 +7,6 @@ from schemas import TTSRequest
 from .utils import respond_job_status
 
 router = APIRouter(tags=["Text to Audio"])
-ttv = TextToVoice()
 
 
 @router.post('/vtt-generate-audio-bytes')
@@ -24,6 +23,7 @@ async def generate_tts_bytes(
     Returns:
         Job status containing 'job_id' and current status.
     """
+    ttv = TextToVoice()
     job_id, job = ttv.set_job_status(status='pending')
     background_tasks.add_task(
         ttv.generate_tts_job, job_id, req.text, req.voice
@@ -42,6 +42,7 @@ async def check_vtt_status(job_id: str):
     Returns:
         Current job status including 'pending', 'completed', or 'failed'.
     """
+    ttv = TextToVoice()
     job = ttv.get_job(job_id)
     return JSONResponse(respond_job_status(job_id, job))
 
@@ -57,6 +58,7 @@ async def get_vtt_result(job_id: str):
     Returns:
         WAV audio file or error/status info.
     """
+    ttv = TextToVoice()
     job = ttv.get_job(job_id)
     job_response = respond_job_status(job_id, job)
     if job_response.get('status') == 'completed':
